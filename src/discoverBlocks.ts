@@ -1,6 +1,7 @@
 import { BlockManifest } from "./BlockManifest.js";
 import { treesFromNestedBlocks } from "./nestedBlocks.js";
 import type { VariantsRouter } from "./types.js";
+import { splitVariantKey } from "./variantKey.js";
 import type { NestedBlocksBinding } from "./nestedBlocks.js";
 
 export type DiscoverRegistryEntry<
@@ -59,7 +60,8 @@ export function discoverBlocks<
       // parent nestedBlocks (e.g. carousel must not walk grid injections).
       const nestedBlocks =
         entry.variantNestedBlocks && typeof variant === "string"
-          ? entry.variantNestedBlocks[variant]
+          ? (entry.variantNestedBlocks[variant] ??
+            entry.variantNestedBlocks[splitVariantKey(variant).base])
           : entry.nestedBlocks;
 
       if (!nestedBlocks?.length) continue;

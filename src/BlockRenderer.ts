@@ -16,6 +16,64 @@ import {
   type DiscoverRegistryEntry,
 } from "./discoverBlocks.js";
 import { applyNestedBlocks, type NestedBlocksBinding } from "./nestedBlocks.js";
+import { splitVariantKey } from "./variantKey.js";
+
+type VariantConfigLike = object;
+type VariantFeatureLike = (variant: any) => any;
+
+// Keyed by the base variant object so a later `mergeConfigWith` (which builds
+// new config objects) never serves a combination of stale parts.
+const composedVariants = new WeakMap<
+  VariantConfigLike,
+  Map<string, { features: VariantFeatureLike[]; variant: VariantConfigLike }>
+>();
+
+function resolveVariant(
+  variants: Record<string, VariantConfigLike>,
+  variantFeatures: Record<string, VariantFeatureLike> | undefined,
+  key: string,
+) {
+  if (variants[key]) return variants[key];
+
+  const { base, features } = splitVariantKey(key);
+  const baseVariant = variants[base];
+  if (!baseVariant || !features.length) return undefined;
+
+  const transforms: VariantFeatureLike[] = [];
+  for (const name of features) {
+    const transform = variantFeatures?.[name];
+    if (transform) transforms.push(transform);
+    else warnMissingFeature(key, name);
+  }
+
+  let cache = composedVariants.get(baseVariant);
+  if (!cache) composedVariants.set(baseVariant, (cache = new Map()));
+  const cached = cache.get(key);
+  if (
+    cached &&
+    cached.features.every((transform, index) => transform === transforms[index])
+  )
+    return cached.variant;
+
+  const variant = transforms.reduce(
+    (current, transform) => transform(current),
+    baseVariant,
+  );
+  cache.set(key, { features: transforms, variant });
+  return variant;
+}
+
+const warnedFeatures = new Set<string>();
+
+// A registry without the feature still renders the base variant, minus the
+// optional part the feature would have added.
+function warnMissingFeature(key: string, feature: string) {
+  if (process.env.NODE_ENV === "production" || warnedFeatures.has(key)) return;
+  warnedFeatures.add(key);
+  console.warn(
+    `[BlockRenderer] Variant "${key}" has no "${feature}" variant feature; rendering without it.`,
+  );
+}
 
 export type { BlockManifest, BlockManifestRecord } from "./BlockManifest.js";
 export {
@@ -173,6 +231,10 @@ export class BlockRenderer<
   getComponent<TProps = EmptyObjectOrRecord>(
     block: BlockDataWithExtraContext<Partial<TBlockData>>,
   ): RenderPreparedBlock<TComponent, TProps, Partial<TBlockData>> {
+    block =
+      this._config.hooks?.filters?.prepareBlock?.(block, {
+        blockRenderer: this,
+      }) ?? block;
     const blockId = block[this._config.blockIdField];
 
     let config = this._config.blocks[blockId];
@@ -187,7 +249,11 @@ export class BlockRenderer<
     // if the block has variants, we need to determine which one to use:
     if (config.variantsRouter) {
       const variant = config.variantsRouter?.(block);
-      config = config.variants[variant];
+      config = resolveVariant(
+        config.variants,
+        config.variantFeatures,
+        variant,
+      ) as typeof config;
       if (!config) {
         console.error(
           `Missing variant config for "${variant}" in the block "${blockId}", so we skip it.`,

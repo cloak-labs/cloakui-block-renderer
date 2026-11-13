@@ -47,6 +47,12 @@ export type BlockRendererConfig<
   ) => TRenderOutput | TRenderOutput[];
   hooks?: {
     filters?: {
+      /** Transform a contextualized block before variant selection and data routing. */
+      prepareBlock?: FilterHookFunction<
+        BlockDataWithExtraContext<TBlockData>,
+        { blockRenderer: BlockRenderer<TComponent, TRenderOutput, TBlockData> },
+        BlockDataWithExtraContext<TBlockData>
+      >;
       /** Allows you to filter the returned result of ALL data routers, so you can inject some global things, log stuff, or whatever you want. */
       dataRouterResult: FilterHookFunction<
         Record<string, any>,
@@ -146,6 +152,14 @@ export type VariantsRouter<
   TBlockData extends Record<string, any> = Record<string, any>,
 > = (block: BlockDataWithExtraContext<TBlockData>) => string;
 
+export type VariantFeature<
+  TComponent extends ComponentLike = ComponentLike,
+  TProps = EmptyObjectOrRecord,
+  TBlockData extends Record<string, any> = Record<string, any>,
+> = (
+  variant: SingleBlockConfigWithoutVariants<TComponent, TProps, TBlockData>,
+) => SingleBlockConfigWithoutVariants<TComponent, TProps, TBlockData>;
+
 export type SingleBlockConfigWithVariants<
   TComponent extends ComponentLike = ComponentLike,
   TProps = EmptyObjectOrRecord,
@@ -158,6 +172,14 @@ export type SingleBlockConfigWithVariants<
       TProps,
       TBlockData
     >;
+  };
+  /**
+   * Transforms for router keys shaped `base+feature`. Unless `variants` has
+   * the exact key, it resolves to the features applied in order to
+   * `variants[base]`, so overrides of the base variant reach every combination.
+   */
+  variantFeatures?: {
+    [name: string]: VariantFeature<TComponent, TProps, TBlockData>;
   };
   meta?: Record<string, any>;
   nestedBlocks?: NestedBlocksBinding<TBlockData>[];

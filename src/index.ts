@@ -1,6 +1,11 @@
 export * from "./types.js";
 export { BlockRenderer } from "./BlockRenderer.js";
 export { BlockManifest } from "./BlockManifest.js";
+export {
+  VARIANT_FEATURE_SEPARATOR,
+  splitVariantKey,
+  joinVariantKey,
+} from "./variantKey.js";
 export type { BlockManifestRecord } from "./BlockManifest.js";
 export {
   discoverBlocks,
