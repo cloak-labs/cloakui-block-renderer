@@ -319,3 +319,9 @@ Those are application concerns. This package stops at `discover` / `mergeConfigW
 ## License
 
 LGPL-3.0-only
+
+### Resolving variants in another renderer
+
+Use `resolveVariant(variants, variantFeatures, key)` to select a component configuration before assembling children. A registered literal key takes precedence. Otherwise, the resolver applies features in order to the base configuration. It skips unknown features and returns `undefined` for an unknown base.
+
+Pass `{ preferExact: false }` when your registry always treats `+` as a separator. The optional `onMissingFeature(key, name)` callback lets the host report missing features. Use immutable base configurations and pure feature functions so a matching composition can be reused.

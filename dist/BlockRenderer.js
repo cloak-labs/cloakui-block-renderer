@@ -2,36 +2,7 @@ import { deepMerge } from "@kaelan/deep-merge-ts";
 import { BlockManifest } from "./BlockManifest.js";
 import { discoverBlocks, } from "./discoverBlocks.js";
 import { applyNestedBlocks } from "./nestedBlocks.js";
-import { splitVariantKey } from "./variantKey.js";
-// Keyed by the base variant object so a later `mergeConfigWith` (which builds
-// new config objects) never serves a combination of stale parts.
-const composedVariants = new WeakMap();
-function resolveVariant(variants, variantFeatures, key) {
-    if (variants[key])
-        return variants[key];
-    const { base, features } = splitVariantKey(key);
-    const baseVariant = variants[base];
-    if (!baseVariant || !features.length)
-        return undefined;
-    const transforms = [];
-    for (const name of features) {
-        const transform = variantFeatures?.[name];
-        if (transform)
-            transforms.push(transform);
-        else
-            warnMissingFeature(key, name);
-    }
-    let cache = composedVariants.get(baseVariant);
-    if (!cache)
-        composedVariants.set(baseVariant, (cache = new Map()));
-    const cached = cache.get(key);
-    if (cached &&
-        cached.features.every((transform, index) => transform === transforms[index]))
-        return cached.variant;
-    const variant = transforms.reduce((current, transform) => transform(current), baseVariant);
-    cache.set(key, { features: transforms, variant });
-    return variant;
-}
+import { resolveVariant } from "./variantKey.js";
 const warnedFeatures = new Set();
 // A registry without the feature still renders the base variant, minus the
 // optional part the feature would have added.
@@ -144,7 +115,7 @@ export class BlockRenderer {
         // if the block has variants, we need to determine which one to use:
         if (config.variantsRouter) {
             const variant = config.variantsRouter?.(block);
-            config = resolveVariant(config.variants, config.variantFeatures, variant);
+            config = resolveVariant(config.variants, config.variantFeatures, variant, { onMissingFeature: warnMissingFeature });
             if (!config) {
                 console.error(`Missing variant config for "${variant}" in the block "${blockId}", so we skip it.`);
                 return;
