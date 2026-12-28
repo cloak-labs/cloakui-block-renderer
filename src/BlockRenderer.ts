@@ -16,52 +16,7 @@ import {
   type DiscoverRegistryEntry,
 } from "./discoverBlocks.js";
 import { applyNestedBlocks, type NestedBlocksBinding } from "./nestedBlocks.js";
-import { splitVariantKey } from "./variantKey.js";
-
-type VariantConfigLike = object;
-type VariantFeatureLike = (variant: any) => any;
-
-// Keyed by the base variant object so a later `mergeConfigWith` (which builds
-// new config objects) never serves a combination of stale parts.
-const composedVariants = new WeakMap<
-  VariantConfigLike,
-  Map<string, { features: VariantFeatureLike[]; variant: VariantConfigLike }>
->();
-
-function resolveVariant(
-  variants: Record<string, VariantConfigLike>,
-  variantFeatures: Record<string, VariantFeatureLike> | undefined,
-  key: string,
-) {
-  if (variants[key]) return variants[key];
-
-  const { base, features } = splitVariantKey(key);
-  const baseVariant = variants[base];
-  if (!baseVariant || !features.length) return undefined;
-
-  const transforms: VariantFeatureLike[] = [];
-  for (const name of features) {
-    const transform = variantFeatures?.[name];
-    if (transform) transforms.push(transform);
-    else warnMissingFeature(key, name);
-  }
-
-  let cache = composedVariants.get(baseVariant);
-  if (!cache) composedVariants.set(baseVariant, (cache = new Map()));
-  const cached = cache.get(key);
-  if (
-    cached &&
-    cached.features.every((transform, index) => transform === transforms[index])
-  )
-    return cached.variant;
-
-  const variant = transforms.reduce(
-    (current, transform) => transform(current),
-    baseVariant,
-  );
-  cache.set(key, { features: transforms, variant });
-  return variant;
-}
+import { resolveVariant } from "./variantKey.js";
 
 const warnedFeatures = new Set<string>();
 
@@ -253,6 +208,7 @@ export class BlockRenderer<
         config.variants,
         config.variantFeatures,
         variant,
+        { onMissingFeature: warnMissingFeature },
       ) as typeof config;
       if (!config) {
         console.error(

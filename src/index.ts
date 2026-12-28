@@ -5,6 +5,8 @@ export {
   VARIANT_FEATURE_SEPARATOR,
   splitVariantKey,
   joinVariantKey,
+  resolveVariant,
+  type VariantResolutionOptions,
 } from "./variantKey.js";
 export type { BlockManifestRecord } from "./BlockManifest.js";
 export {
