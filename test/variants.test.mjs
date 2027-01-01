@@ -50,3 +50,77 @@ test("cache respects the base and the complete ordered transform list across reg
   delete features.last;
   assert.equal(read(a).label, "A!");
 });
+
+test("variant planning is lazy and literal keys match renderer selection", async () => {
+  const { planVariant, resolveVariant: standalone } =
+    await import("@cloakui/block-renderer/variants");
+  assert.equal(standalone, resolveVariant);
+  let loads = 0;
+  const entry = {
+    variantLoaders: {
+      "card+large": async () => {
+        loads++;
+        return { label: "literal" };
+      },
+      card: async () => {
+        loads++;
+        return { label: "base" };
+      },
+    },
+    featureLoaders: {
+      large: async () => {
+        throw Error("unexpected feature");
+      },
+    },
+  };
+  const plan = planVariant(entry, "card+large");
+  assert.equal(loads, 0);
+  assert.equal(plan.base, "card+large");
+  assert.deepEqual(await plan.load(), { variantConfig: { label: "literal" } });
+  assert.equal(loads, 1);
+  assert.equal(planVariant(entry, "constructor"), undefined);
+});
+
+test("group lookup falls through and loads each selected feature once", async () => {
+  const { planVariant } = await import("@cloakui/block-renderer/variants");
+  const calls = [];
+  const groups = {
+    first: async () => {
+      calls.push("first");
+      return {};
+    },
+    second: async () => {
+      calls.push("second");
+      return { card: { label: "a" } };
+    },
+    third: async () => {
+      calls.push("third");
+      return {};
+    },
+  };
+  const key = "card+b+constructor+b";
+  let loads = 0;
+  const entry = {
+    variantGroups: groups,
+    featureLoaders: {
+      b: async () => {
+        loads++;
+        return ({ label }) => ({ label: label + "b" });
+      },
+    },
+  };
+  const { variantConfig, variantFeatures } = await planVariant(
+    entry,
+    key,
+  ).load();
+  assert.deepEqual(calls, ["first", "second"]);
+  assert.equal(loads, 1);
+  assert.equal(
+    resolveVariant({ card: variantConfig }, variantFeatures, key).label,
+    "abb",
+  );
+  await assert.rejects(
+    planVariant(entry, "constructor").load(),
+    /missing from variant groups/,
+  );
+});

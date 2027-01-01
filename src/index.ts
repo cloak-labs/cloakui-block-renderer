@@ -6,6 +6,8 @@ export {
   splitVariantKey,
   joinVariantKey,
   resolveVariant,
+  planVariant,
+  type VariantLoaders,
   type VariantResolutionOptions,
 } from "./variantKey.js";
 export type { BlockManifestRecord } from "./BlockManifest.js";
