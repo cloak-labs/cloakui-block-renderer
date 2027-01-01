@@ -74,3 +74,57 @@ export function resolveVariant<T extends object>(
   cache.set(key, { transforms, value });
   return value;
 }
+
+type Feature<T> = (variant: T) => T;
+type Loaders<T> = Readonly<Record<string, () => Promise<T>>>;
+
+export type VariantLoaders<T extends object> = {
+  variantLoaders?: Loaders<T>;
+  variantGroups?: Loaders<Readonly<Record<string, T>>>;
+  featureLoaders?: Loaders<Feature<T>>;
+};
+
+/** Resolve imports without executing them. A literal key takes priority over composition. */
+export function planVariant<T extends object>(
+  entry: VariantLoaders<T>,
+  key: string,
+) {
+  const exact = lookup(entry.variantLoaders, key);
+  const { base, features } = exact
+    ? { base: key, features: [] }
+    : splitVariantKey(key);
+  const direct = exact ?? lookup(entry.variantLoaders, base);
+  const groups = direct ? [] : Object.values(entry.variantGroups ?? {});
+  if (!direct && !groups.length) return undefined;
+
+  async function loadBase(): Promise<T> {
+    if (direct) return direct();
+    for (const group of groups) {
+      const variant = lookup(await group(), base);
+      if (variant) return variant;
+    }
+    throw new Error('Variant "' + base + '" missing from variant groups.');
+  }
+
+  return {
+    base,
+    async load() {
+      const [variantConfig, ...loaded] = await Promise.all([
+        loadBase(),
+        ...Array.from(new Set(features), async (feature) => {
+          const load = lookup(entry.featureLoaders, feature);
+          return load ? ([feature, await load()] as const) : undefined;
+        }),
+      ]);
+      const entries = loaded.filter(
+        (pair): pair is readonly [string, Feature<T>] => !!pair,
+      );
+      return {
+        variantConfig,
+        ...(entries.length
+          ? { variantFeatures: Object.fromEntries(entries) }
+          : {}),
+      };
+    },
+  };
+}

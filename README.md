@@ -15,6 +15,10 @@ npm i @cloakui/block-renderer
 
 ---
 
+## Using variants with another renderer
+
+Import `planVariant` and `resolveVariant` from `@cloakui/block-renderer/variants` when DVA or another host already traverses the tree. Planning selects an explicit loader or a base and its features. Call `plan.load()` to import them. Apply project overrides before calling `resolveVariant`. The subpath has no dependency on the synchronous renderer or discovery.
+
 ## Quick start (React)
 
 ```ts

@@ -6,6 +6,10 @@
   "main": "dist/index",
   "types": "dist/index.d.ts",
   "exports": {
+    "./variants": {
+      "types": "./dist/variantKey.d.ts",
+      "default": "./dist/variantKey.js"
+    },
     ".": {
       "require": "./dist/index.js",
       "import": "./dist/index.js",
